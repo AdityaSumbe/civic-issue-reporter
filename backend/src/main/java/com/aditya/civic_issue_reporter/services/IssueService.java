@@ -59,6 +59,7 @@ public class IssueService {
         this.ollamaAiService = ollamaAiService;
     }
 
+
     public Issue createIssue(IssueCreateRequest request, Long userId) {
 
         User citizen = userRepository.findById(userId)
@@ -67,36 +68,39 @@ public class IssueService {
                                 "User not found with id: " + userId
                         ));
 
-        Category category = categoryRepository.findById(request.getCategoryId())
-                .orElseThrow(() ->
-                        new ResourceNotFoundException(
-                                "Category not found with id: " + request.getCategoryId()
-                        ));
-
+        // 1. Call AI once to determine category, priority, and explanation.
         AiIssueSuggestionResponse suggestion =
                 ollamaAiService.suggestIssue(
                         request.getTitle(),
                         request.getDescription()
                 );
 
+        // 2. Use the AI-selected category.
+        Category category = categoryRepository.findByName(suggestion.getCategory())
+                .orElseThrow(() ->
+                        new IllegalStateException(
+                                "AI returned an unknown category: "
+                                        + suggestion.getCategory()
+                        ));
+
+        // 3. Validate and obtain the AI-assigned priority.
         IssuePriority aiPriority =
                 IssuePriority.valueOf(suggestion.getPriority());
 
+        // 4. Create and populate the issue.
         Issue issue = new Issue();
 
         issue.setIssueNumber(generateIssueNumber());
         issue.setTitle(request.getTitle());
         issue.setDescription(request.getDescription());
         issue.setCategory(category);
-
-        // Link the issue to the authenticated citizen.
         issue.setReportedBy(citizen);
 
-        // Use the AI-assigned priority; do not overwrite it.
         issue.setPriority(aiPriority);
         issue.setAiExplanation(suggestion.getExplanation());
         issue.setStatus(IssueStatus.OPEN);
 
+        // 5. Calculate the SLA deadline based on AI-assigned priority.
         LocalDateTime now = LocalDateTime.now();
 
         long slaHours = switch (aiPriority) {
@@ -108,13 +112,16 @@ public class IssueService {
 
         issue.setDueAt(now.plusHours(slaHours));
 
+        // 6. Preserve the citizen-provided location and image.
         issue.setLatitude(request.getLatitude());
         issue.setLongitude(request.getLongitude());
         issue.setAddress(request.getAddress());
         issue.setImageUrl(request.getImageUrl());
 
+        // 7. Save the issue.
         return issueRepository.save(issue);
     }
+
 
     public Issue getIssueById(Long id) {
         return issueRepository.findById(id)
