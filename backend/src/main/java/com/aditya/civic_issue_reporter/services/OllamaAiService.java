@@ -125,11 +125,20 @@ public class OllamaAiService {
                  2. Do not assign CRITICAL merely because an accident could potentially occur.
                  3. Consider severity, immediacy, exposure, and the information actually provided.
                  4. Do not invent circumstances absent from the report.
+                 
                  5. Select exactly one category from the available categories.
                  6. Select exactly one priority from the available priorities.
-                 7. Return only a valid JSON object with string fields:
-                    category, priority, explanation.
-                 8. Do not use Markdown fences or additional text.
+                 7. The explanation field is mandatory. Always provide a concise,
+                    non-empty explanation of 1-2 complete sentences explaining
+                    why the selected category and priority fit the issue.
+                 8. Return exactly one valid JSON object with all three fields:
+                    "category", "priority", and "explanation".
+                 9. All three values must be JSON strings, not numbers, arrays, or objects.
+                 10. Never omit a field. If the issue description is brief, use only
+                     the available information to explain the classification.
+                 11. Do not return null or empty strings for any field.
+                 12. Do not use Markdown fences, comments, or additional text.
+                 
                  
                  ISSUE TITLE:
                  %s
@@ -144,8 +153,23 @@ public class OllamaAiService {
 
         String rawResponse = generateResponse(prompt);
 
+
         try {
-            JsonNode json = objectMapper.readTree(rawResponse);
+            String cleanedResponse = rawResponse.trim();
+
+// Remove Markdown code fences if the model includes them.
+            if (cleanedResponse.startsWith("```")) {
+                cleanedResponse = cleanedResponse.replaceFirst(
+                        "^```(?:json)?\\s*", ""
+                );
+                cleanedResponse = cleanedResponse.replaceFirst(
+                        "\\s*```$", ""
+                );
+            }
+
+            JsonNode json = objectMapper.readTree(cleanedResponse);
+
+            System.out.println("Raw AI classification JSON: " + json);
 
             String categoryName = requiredText(json, "category");
             String priorityName = requiredText(json, "priority");
@@ -177,11 +201,18 @@ public class OllamaAiService {
         } catch (BadRequestException exception) {
             throw exception;
         } catch (Exception exception) {
+            System.err.println(
+                    "Failed to parse Ollama classification response: " + rawResponse
+            );
+            exception.printStackTrace();
+
             throw new IllegalStateException(
-                    "Ollama returned an invalid JSON response",
+                    "Failed to parse Ollama classification response: "
+                            + exception.getMessage(),
                     exception
             );
         }
+
     }
 
     private String requiredText(JsonNode json, String field) {

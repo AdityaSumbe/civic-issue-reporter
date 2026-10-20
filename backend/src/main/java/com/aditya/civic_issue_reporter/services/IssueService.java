@@ -464,11 +464,14 @@ public class IssueService {
             );
         }
 
-        if (issue.getStatus() != IssueStatus.RESOLVED) {
+        if (issue.getStatus() != IssueStatus.RESOLVED
+                && issue.getStatus() != IssueStatus.VERIFIED) {
             throw new BadRequestException(
-                    "Only resolved issues can be reopened"
+                    "Only resolved or verified issues can be reopened"
             );
         }
+
+        IssueStatus oldStatus = issue.getStatus();
 
         issue.setStatus(IssueStatus.REOPENED);
         issue.setResolvedAt(null);
@@ -477,7 +480,7 @@ public class IssueService {
 
         StatusHistory history = new StatusHistory();
         history.setIssue(savedIssue);
-        history.setOldStatus(IssueStatus.RESOLVED);
+        history.setOldStatus(oldStatus);
         history.setNewStatus(IssueStatus.REOPENED);
         history.setChangedBy(citizen);
         history.setRemarks(remarks);
