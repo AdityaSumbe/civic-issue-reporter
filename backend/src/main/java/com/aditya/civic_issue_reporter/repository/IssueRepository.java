@@ -81,4 +81,10 @@ public interface IssueRepository extends JpaRepository<Issue, Long>, JpaSpecific
             Long categoryId,
             List<IssueStatus> excludedStatuses
     );
+
+    boolean existsByDepartmentIdAndStatusNotIn(
+            Long departmentId,
+            List<IssueStatus> statuses
+    );
+
 }
