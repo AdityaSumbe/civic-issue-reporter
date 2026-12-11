@@ -33,6 +33,17 @@ public interface IssueRepository extends JpaRepository<Issue, Long>, JpaSpecific
 
     @Query("SELECT i FROM Issue i WHERE i.dueAt < CURRENT_TIMESTAMP")
     Page<Issue> findOverdueIssues(Pageable pageable);
+    @Query("""
+    SELECT i FROM Issue i
+    WHERE i.dueAt < CURRENT_TIMESTAMP
+    AND i.escalated = false
+    AND i.status NOT IN (
+        com.aditya.civic_issue_reporter.entity.IssueStatus.RESOLVED,
+        com.aditya.civic_issue_reporter.entity.IssueStatus.VERIFIED,
+        com.aditya.civic_issue_reporter.entity.IssueStatus.REJECTED
+    )
+    """)
+    List<Issue> findIssuesForEscalation();
 
     @Query("""
     SELECT new com.aditya.civic_issue_reporter.dto.CategoryIssueCountResponse(
@@ -59,4 +70,15 @@ public interface IssueRepository extends JpaRepository<Issue, Long>, JpaSpecific
     ORDER BY COUNT(i) DESC
     """)
     List<DepartmentIssueCountResponse> countIssuesByDepartment();
+
+    long countByAssignedToIdAndStatusNotIn(
+            Long officerId,
+            List<IssueStatus> excludedStatuses
+    );
+
+    boolean existsByAssignedToIdAndCategoryIdAndStatusNotIn(
+            Long officerId,
+            Long categoryId,
+            List<IssueStatus> excludedStatuses
+    );
 }

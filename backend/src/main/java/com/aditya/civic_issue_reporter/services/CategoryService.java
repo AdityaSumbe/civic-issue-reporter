@@ -5,6 +5,13 @@ import com.aditya.civic_issue_reporter.repository.CategoryRepository;
 import org.springframework.stereotype.Service;
 import com.aditya.civic_issue_reporter.exception.BadRequestException;
 import com.aditya.civic_issue_reporter.exception.ResourceNotFoundException;
+import com.aditya.civic_issue_reporter.entity.User;
+import com.aditya.civic_issue_reporter.entity.UserRole;
+import com.aditya.civic_issue_reporter.repository.UserRepository;
+import org.springframework.transaction.annotation.Transactional;
+import com.aditya.civic_issue_reporter.dto.UserResponse;
+import com.aditya.civic_issue_reporter.entity.IssueStatus;
+import com.aditya.civic_issue_reporter.repository.IssueRepository;
 
 import java.util.List;
 
@@ -12,9 +19,17 @@ import java.util.List;
 public class CategoryService {
 
     private final CategoryRepository categoryRepository;
+    private final UserRepository userRepository;
+    private final IssueRepository issueRepository;
 
-    public CategoryService(CategoryRepository categoryRepository) {
+    public CategoryService(
+            CategoryRepository categoryRepository,
+            UserRepository userRepository,
+            IssueRepository issueRepository
+    ) {
         this.categoryRepository = categoryRepository;
+        this.userRepository = userRepository;
+        this.issueRepository = issueRepository;
     }
 
     public List<Category> getAllCategories() {
@@ -47,4 +62,96 @@ public class CategoryService {
         Category category = getCategoryById(id);
         categoryRepository.delete(category);
     }
+
+    @Transactional
+    public void mapOfficerToCategory(Long categoryId, Long officerId) {
+
+        Category category = getCategoryById(categoryId);
+
+        User officer = userRepository.findById(officerId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "User not found with id: " + officerId));
+
+        if (officer.getRole() != UserRole.OFFICER) {
+            throw new BadRequestException(
+                    "Selected user is not an officer");
+        }
+
+        boolean alreadyMapped = category.getOfficers()
+                .stream()
+                .anyMatch(user -> user.getId().equals(officerId));
+
+        if (alreadyMapped) {
+            throw new BadRequestException(
+                    "Officer is already mapped to this category");
+        }
+
+        category.getOfficers().add(officer);
+
+        categoryRepository.save(category);
+    }
+
+    @Transactional(readOnly = true)
+    public List<UserResponse> getOfficersByCategory(Long categoryId) {
+
+        Category category = getCategoryById(categoryId);
+
+        return category.getOfficers()
+                .stream()
+                .map(officer -> new UserResponse(
+                        officer.getId(),
+                        officer.getName(),
+                        officer.getEmail(),
+                        officer.getRole().name()
+                ))
+                .toList();
+    }
+
+    @Transactional
+    public void removeOfficerFromCategory(
+            Long categoryId, Long officerId) {
+
+        Category category = getCategoryById(categoryId);
+
+        User officer = userRepository.findById(officerId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "User not found with id: " + officerId));
+
+        if (officer.getRole() != UserRole.OFFICER) {
+            throw new BadRequestException(
+                    "Selected user is not an officer");
+        }
+
+        boolean isMapped = category.getOfficers()
+                .stream()
+                .anyMatch(user -> user.getId().equals(officerId));
+
+        if (!isMapped) {
+            throw new BadRequestException(
+                    "Officer is not mapped to this category");
+        }
+
+        boolean hasActiveIssues =
+                issueRepository
+                        .existsByAssignedToIdAndCategoryIdAndStatusNotIn(
+                                officerId,
+                                categoryId,
+                                List.of(
+                                        IssueStatus.RESOLVED,
+                                        IssueStatus.VERIFIED,
+                                        IssueStatus.REJECTED
+                                )
+                        );
+
+        if (hasActiveIssues) {
+            throw new BadRequestException(
+                    "Cannot remove officer mapping while active issues are assigned under this category");
+        }
+
+        category.getOfficers()
+                .removeIf(user -> user.getId().equals(officerId));
+
+        categoryRepository.save(category);
+    }
+
 }

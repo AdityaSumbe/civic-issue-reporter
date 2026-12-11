@@ -1,3 +1,4 @@
+
 # IntelliJ IDEA
 .idea/
 *.iml
@@ -14,6 +15,22 @@ target/
 # Environment / secrets
 .env
 .env.*
+!.env.example
+
+# Local Spring Boot configuration
+application-local.yml
+application-local.yaml
+application-local.properties
+application-secrets.yml
+application-secrets.yaml
+application-secrets.properties
+
+# Private keys and keystores
+*.key
+*.pem
+*.p12
+*.pfx
+*.jks
 
 # Logs
 *.log

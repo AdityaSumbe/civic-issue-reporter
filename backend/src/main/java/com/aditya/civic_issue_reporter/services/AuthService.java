@@ -13,6 +13,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import com.aditya.civic_issue_reporter.exception.BadRequestException;
 import com.aditya.civic_issue_reporter.exception.ResourceNotFoundException;
+import java.nio.charset.StandardCharsets;
+
 
 @Service
 public class AuthService {
@@ -38,6 +40,13 @@ public class AuthService {
 
         if (userRepository.existsByEmail(request.getEmail())) {
             throw new BadRequestException("Email is already registered");
+        }
+
+        if (request.getPassword()
+                .getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw new BadRequestException(
+                    "Password must not exceed 72 bytes"
+            );
         }
 
         User user = new User();

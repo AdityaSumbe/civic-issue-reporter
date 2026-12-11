@@ -108,11 +108,18 @@ public class IssueController {
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<IssueResponse> assignOfficer(
             @PathVariable Long id,
-            @Valid @RequestBody OfficerAssignmentRequest request
+            @Valid @RequestBody OfficerAssignmentRequest request,
+            Authentication authentication
     ) {
+
+        User admin = userRepository.findByEmail(authentication.getName())
+                .orElseThrow(() ->
+                        new RuntimeException("Authenticated user not found"));
+
         Issue issue = issueService.assignOfficer(
                 id,
-                request.getOfficerId()
+                request.getOfficerId(),
+                admin.getId()
         );
 
         return ResponseEntity.ok(

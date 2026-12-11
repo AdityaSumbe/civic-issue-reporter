@@ -2,6 +2,10 @@ package com.aditya.civic_issue_reporter.entity;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
+import java.util.HashSet;
+import java.util.Set;
 
 @Entity
 @Table(name = "categories")
@@ -24,6 +28,15 @@ public class Category {
     protected void onCreate() {
         createdAt = LocalDateTime.now();
     }
+
+    @JsonIgnore
+    @ManyToMany
+    @JoinTable(
+            name = "officer_categories",
+            joinColumns = @JoinColumn(name = "category_id"),
+            inverseJoinColumns = @JoinColumn(name = "officer_id")
+    )
+    private Set<User> officers = new HashSet<>();
 
     public Long getId() {
         return id;
@@ -51,5 +64,13 @@ public class Category {
 
     public LocalDateTime getCreatedAt() {
         return createdAt;
+    }
+
+    public Set<User> getOfficers() {
+        return officers;
+    }
+
+    public void setOfficers(Set<User> officers) {
+        this.officers = officers;
     }
 }

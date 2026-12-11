@@ -6,6 +6,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import com.aditya.civic_issue_reporter.dto.UserResponse;
 
 import java.util.List;
 
@@ -51,6 +52,37 @@ public class CategoryController {
             @PathVariable Long id
     ) {
         categoryService.deleteCategory(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{id}/officers/{officerId}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Void> mapOfficerToCategory(
+            @PathVariable Long id,
+            @PathVariable Long officerId) {
+
+        categoryService.mapOfficerToCategory(id, officerId);
+
+        return ResponseEntity.status(HttpStatus.CREATED).build();
+    }
+
+    @GetMapping("/{id}/officers")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<List<UserResponse>> getOfficersByCategory(
+            @PathVariable Long id) {
+
+        return ResponseEntity.ok(
+                categoryService.getOfficersByCategory(id));
+    }
+
+    @DeleteMapping("/{id}/officers/{officerId}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Void> removeOfficerFromCategory(
+            @PathVariable Long id,
+            @PathVariable Long officerId) {
+
+        categoryService.removeOfficerFromCategory(id, officerId);
+
         return ResponseEntity.noContent().build();
     }
 }

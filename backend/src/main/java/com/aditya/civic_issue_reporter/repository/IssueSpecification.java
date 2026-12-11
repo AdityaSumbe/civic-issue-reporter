@@ -5,6 +5,8 @@ import com.aditya.civic_issue_reporter.entity.IssueStatus;
 import com.aditya.civic_issue_reporter.entity.IssuePriority;
 import org.springframework.data.jpa.domain.Specification;
 
+import java.util.Locale;
+
 public class IssueSpecification {
 
     public static Specification<Issue> hasStatus(IssueStatus status) {
@@ -47,7 +49,7 @@ public class IssueSpecification {
                 return null;
             }
 
-            String keyword = "%" + search.trim().toLowerCase() + "%";
+            String keyword = "%" + search.trim().toLowerCase(Locale.ROOT) + "%";
 
             return cb.or(
                     cb.like(cb.lower(root.get("title")), keyword),

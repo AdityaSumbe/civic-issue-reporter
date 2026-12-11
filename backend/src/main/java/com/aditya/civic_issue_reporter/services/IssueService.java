@@ -22,16 +22,25 @@ import com.aditya.civic_issue_reporter.exception.UnauthorizedException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.scheduling.annotation.Scheduled;
 import com.aditya.civic_issue_reporter.repository.IssueSpecification;
 import org.springframework.transaction.annotation.Transactional;
 import com.aditya.civic_issue_reporter.dto.AiIssueSuggestionResponse;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 @Service
 public class IssueService {
+
+    private static final Logger logger =
+            LoggerFactory.getLogger(IssueService.class);
 
     private final IssueRepository issueRepository;
     private final CategoryRepository categoryRepository;
@@ -60,6 +69,7 @@ public class IssueService {
     }
 
 
+    @Transactional
     public Issue createIssue(IssueCreateRequest request, Long userId) {
 
         User citizen = userRepository.findById(userId)
@@ -119,7 +129,24 @@ public class IssueService {
         issue.setImageUrl(request.getImageUrl());
 
         // 7. Save the issue.
-        return issueRepository.save(issue);
+        User assignedOfficer = selectOfficerForCategory(category);
+
+        if (assignedOfficer != null) {
+            issue.setAssignedTo(assignedOfficer);
+            issue.setStatus(IssueStatus.ASSIGNED);
+        }
+
+        Issue savedIssue = issueRepository.save(issue);
+
+        if (assignedOfficer != null) {
+            notificationService.createNotification(
+                    assignedOfficer,
+                    "A new issue " + savedIssue.getIssueNumber()
+                            + " has been automatically assigned to you."
+            );
+        }
+
+        return savedIssue;
     }
 
 
@@ -228,27 +255,11 @@ public class IssueService {
                 .map(this::toIssueResponse);
     }
 
-    @Transactional
+    @Transactional(readOnly = true)
     public Page<IssueResponse> getOverdueIssues(Pageable pageable) {
 
-        Page<Issue> overdueIssues =
-                issueRepository.findOverdueIssues(pageable);
-
-        overdueIssues.forEach(issue -> {
-            if (!issue.isEscalated()) {
-                issue.setEscalated(true);
-
-                if (issue.getAssignedTo() != null) {
-                    notificationService.createNotification(
-                            issue.getAssignedTo(),
-                            "Issue " + issue.getIssueNumber()
-                                    + " has been escalated because its SLA deadline has been exceeded."
-                    );
-                }
-            }
-        });
-
-        return overdueIssues.map(this::toIssueResponse);
+        return issueRepository.findOverdueIssues(pageable)
+                .map(this::toIssueResponse);
     }
 
     private String generateIssueNumber() {
@@ -258,6 +269,8 @@ public class IssueService {
                 .toUpperCase();
     }
 
+
+    @Transactional
     public Issue assignDepartment(
             Long issueId,
             Long departmentId,
@@ -266,11 +279,15 @@ public class IssueService {
 
         Issue issue = issueRepository.findById(issueId)
                 .orElseThrow(() ->
-                        new ResourceNotFoundException("Issue not found with id: " + issueId));
+                        new ResourceNotFoundException(
+                                "Issue not found with id: " + issueId
+                        ));
 
         Department department = departmentRepository.findById(departmentId)
                 .orElseThrow(() ->
-                        new ResourceNotFoundException("Department not found with id: " + departmentId));
+                        new ResourceNotFoundException(
+                                "Department not found with id: " + departmentId
+                        ));
 
         if (!department.isActive()) {
             throw new BadRequestException("Department is inactive");
@@ -278,7 +295,9 @@ public class IssueService {
 
         User admin = userRepository.findById(changedByUserId)
                 .orElseThrow(() ->
-                        new ResourceNotFoundException("User not found with id: " + changedByUserId));
+                        new ResourceNotFoundException(
+                                "User not found with id: " + changedByUserId
+                        ));
 
         if (admin.getRole() != UserRole.ADMIN) {
             throw new UnauthorizedException(
@@ -288,7 +307,17 @@ public class IssueService {
 
         IssueStatus oldStatus = issue.getStatus();
 
-        issue.setDepartment(department);
+        boolean departmentChanged =
+                issue.getDepartment() == null
+                        || !issue.getDepartment().getId()
+                        .equals(department.getId());
+
+        if (departmentChanged) {
+            issue.setDepartment(department);
+
+            // Remove the previous department's officer assignment
+            issue.setAssignedTo(null);
+        }
 
         if (oldStatus == IssueStatus.OPEN) {
             issue.setStatus(IssueStatus.ASSIGNED);
@@ -296,7 +325,8 @@ public class IssueService {
 
         Issue savedIssue = issueRepository.save(issue);
 
-        if (oldStatus != savedIssue.getStatus()) {
+        if (departmentChanged
+                || oldStatus != savedIssue.getStatus()) {
 
             StatusHistory history = new StatusHistory();
 
@@ -304,8 +334,13 @@ public class IssueService {
             history.setOldStatus(oldStatus);
             history.setNewStatus(savedIssue.getStatus());
             history.setChangedBy(admin);
+
             history.setRemarks(
-                    "Department assigned: " + department.getName()
+                    "Department assigned/reassigned: "
+                            + department.getName()
+                            + (departmentChanged
+                            ? ". Previous officer assignment cleared."
+                            : "")
             );
 
             statusHistoryRepository.save(history);
@@ -314,29 +349,139 @@ public class IssueService {
         return savedIssue;
     }
 
-    public Issue assignOfficer(Long issueId, Long officerId) {
+
+    @Transactional
+    public Issue assignOfficer(
+            Long issueId,
+            Long officerId,
+            Long changedByUserId
+    ) {
 
         Issue issue = issueRepository.findById(issueId)
                 .orElseThrow(() ->
-                        new ResourceNotFoundException("Issue not found with id: " + issueId));
+                        new ResourceNotFoundException(
+                                "Issue not found with id: " + issueId
+                        ));
+
+        User admin = userRepository.findById(changedByUserId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "User not found with id: " + changedByUserId
+                        ));
+
+        // Validate administrator
+        if (admin.getRole() != UserRole.ADMIN) {
+            throw new UnauthorizedException(
+                    "Only an admin can assign officers"
+            );
+        }
 
         User officer = userRepository.findById(officerId)
                 .orElseThrow(() ->
-                        new ResourceNotFoundException("User not found with id: " + officerId));
+                        new ResourceNotFoundException(
+                                "User not found with id: " + officerId
+                        ));
 
+        // Validate officer role
         if (officer.getRole() != UserRole.OFFICER) {
             throw new BadRequestException(
                     "Selected user is not an officer"
             );
         }
 
+        IssueStatus oldStatus = issue.getStatus();
+
+        // Prevent assignment of closed issues
+        if (oldStatus == IssueStatus.RESOLVED
+                || oldStatus == IssueStatus.VERIFIED
+                || oldStatus == IssueStatus.REJECTED) {
+
+            throw new BadRequestException(
+                    "Cannot assign an officer to a closed issue"
+            );
+        }
+
+        // Validate officer-category mapping
+        if (issue.getCategory() == null) {
+            throw new BadRequestException(
+                    "Issue does not have an assigned category"
+            );
+        }
+
+        boolean eligibleOfficer = issue.getCategory()
+                .getOfficers()
+                .stream()
+                .anyMatch(user -> user.getId().equals(officerId));
+
+        if (!eligibleOfficer) {
+            throw new BadRequestException(
+                    "Selected officer is not mapped to this issue category"
+            );
+        }
+
+        User previousOfficer = issue.getAssignedTo();
+
+        // Prevent duplicate assignment
+        if (previousOfficer != null
+                && previousOfficer.getId().equals(officerId)
+                && oldStatus != IssueStatus.OPEN) {
+
+            return issue;
+        }
+
+        // Assign officer
         issue.setAssignedTo(officer);
 
-        if (issue.getStatus() == IssueStatus.OPEN) {
+        if (oldStatus == IssueStatus.OPEN) {
             issue.setStatus(IssueStatus.ASSIGNED);
         }
 
-        return issueRepository.save(issue);
+        Issue savedIssue = issueRepository.save(issue);
+
+        // Record assignment history
+        StatusHistory history = new StatusHistory();
+
+        history.setIssue(savedIssue);
+        history.setOldStatus(oldStatus);
+        history.setNewStatus(savedIssue.getStatus());
+        history.setChangedBy(admin);
+
+        if (previousOfficer == null) {
+
+            history.setRemarks(
+                    "Officer assigned: " + officer.getName()
+            );
+
+        } else if (previousOfficer.getId().equals(officerId)) {
+
+            history.setRemarks(
+                    "Assignment status corrected for officer: "
+                            + officer.getName()
+            );
+
+        } else {
+
+            history.setRemarks(
+                    "Officer reassigned from "
+                            + previousOfficer.getName()
+                            + " to "
+                            + officer.getName()
+            );
+        }
+
+        statusHistoryRepository.save(history);
+
+        // Notify the newly assigned officer
+        if (previousOfficer == null
+                || !previousOfficer.getId().equals(officerId)) {
+
+            notificationService.createNotification(
+                    officer,
+                    "You have been assigned civic issue #" + issueId
+            );
+        }
+
+        return savedIssue;
     }
 
     public Issue updateIssueStatus(
@@ -401,6 +546,7 @@ public class IssueService {
 
         return savedIssue;
     }
+
     public Issue verifyIssue(Long issueId, Long citizenId) {
 
         Issue issue = issueRepository.findById(issueId)
@@ -444,6 +590,7 @@ public class IssueService {
 
         return savedIssue;
     }
+
     public Issue reopenIssue(Long issueId, Long citizenId, String remarks) {
 
         Issue issue = issueRepository.findById(issueId)
@@ -559,14 +706,118 @@ public class IssueService {
         response.setUpdatedAt(issue.getUpdatedAt());
 
         response.setDueAt(issue.getDueAt());
+
+        boolean isClosed = issue.getStatus() == IssueStatus.RESOLVED
+                || issue.getStatus() == IssueStatus.VERIFIED
+                || issue.getStatus() == IssueStatus.REJECTED;
+
         response.setOverdue(
-                issue.getDueAt() != null &&
-                        LocalDateTime.now().isAfter(issue.getDueAt())
+                !isClosed
+                        && issue.getDueAt() != null
+                        && LocalDateTime.now().isAfter(issue.getDueAt())
         );
         response.setResolvedAt(issue.getResolvedAt());
 
         response.setEscalated(issue.isEscalated());
 
         return response;
+    }
+
+    @Scheduled(fixedRate = 60000)
+    @Transactional
+    public void automaticallyEscalateOverdueIssues() {
+
+        logger.info("SLA Scheduler started.");
+
+        List<Issue> overdueIssues =
+                issueRepository.findIssuesForEscalation();
+
+        logger.info(
+                "Eligible overdue issues found: {}",
+                overdueIssues.size()
+        );
+
+        for (Issue issue : overdueIssues) {
+
+            logger.info(
+                    "Escalating issue: {}",
+                    issue.getIssueNumber()
+            );
+
+            issue.setEscalated(true);
+
+            notifyAssignedOfficerOrAdmin(
+                    issue,
+                    "Issue " + issue.getIssueNumber()
+                            + " has been automatically escalated "
+                            + "because its SLA deadline has been exceeded."
+            );
+        }
+
+        logger.info("SLA Scheduler completed.");
+    }
+
+    private void notifyAssignedOfficerOrAdmin(
+            Issue issue,
+            String message
+    ) {
+
+        if (issue.getAssignedTo() != null) {
+
+            // Notify the assigned officer
+            notificationService.createNotification(
+                    issue.getAssignedTo(),
+                    message
+            );
+
+        } else {
+
+            // No officer assigned: notify all Admin users
+            List<User> admins =
+                    userRepository.findByRole(UserRole.ADMIN);
+
+            if (admins.isEmpty()) {
+                logger.warn(
+                        "No admin users found to notify for issue ID: {}",
+                        issue.getId()
+                );
+                return;
+            }
+
+            for (User admin : admins) {
+                notificationService.createNotification(
+                        admin,
+                        message
+                );
+            }
+        }
+    }
+
+    private User selectOfficerForCategory(Category category) {
+
+        List<User> eligibleOfficers =
+                new ArrayList<>(category.getOfficers());
+
+        if (eligibleOfficers.isEmpty()) {
+            return null;
+        }
+
+        List<IssueStatus> excludedStatuses = List.of(
+                IssueStatus.RESOLVED,
+                IssueStatus.VERIFIED,
+                IssueStatus.REJECTED
+        );
+
+        return eligibleOfficers.stream()
+                .min(Comparator
+                        .comparingLong((User officer) ->
+                                issueRepository
+                                        .countByAssignedToIdAndStatusNotIn(
+                                                officer.getId(),
+                                                excludedStatuses
+                                        )
+                        )
+                        .thenComparing(User::getId))
+                .orElse(null);
     }
 }
