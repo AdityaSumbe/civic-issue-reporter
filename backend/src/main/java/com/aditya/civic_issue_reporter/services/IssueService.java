@@ -270,6 +270,7 @@ public class IssueService {
     }
 
 
+
     @Transactional
     public Issue assignDepartment(
             Long issueId,
@@ -283,16 +284,6 @@ public class IssueService {
                                 "Issue not found with id: " + issueId
                         ));
 
-        Department department = departmentRepository.findById(departmentId)
-                .orElseThrow(() ->
-                        new ResourceNotFoundException(
-                                "Department not found with id: " + departmentId
-                        ));
-
-        if (!department.isActive()) {
-            throw new BadRequestException("Department is inactive");
-        }
-
         User admin = userRepository.findById(changedByUserId)
                 .orElseThrow(() ->
                         new ResourceNotFoundException(
@@ -305,49 +296,86 @@ public class IssueService {
             );
         }
 
-        IssueStatus oldStatus = issue.getStatus();
+        Department department = departmentRepository.findById(departmentId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Department not found with id: " + departmentId
+                        ));
 
-        boolean departmentChanged =
-                issue.getDepartment() == null
-                        || !issue.getDepartment().getId()
-                        .equals(department.getId());
-
-        if (departmentChanged) {
-            issue.setDepartment(department);
-
-            // Remove the previous department's officer assignment
-            issue.setAssignedTo(null);
+        if (!department.isActive()) {
+            throw new BadRequestException("Department is inactive");
         }
 
+        IssueStatus oldStatus = issue.getStatus();
+
+        // Prevent assignment of closed issues
+        if (oldStatus == IssueStatus.RESOLVED
+                || oldStatus == IssueStatus.VERIFIED
+                || oldStatus == IssueStatus.REJECTED) {
+
+            throw new BadRequestException(
+                    "Cannot assign department to a closed issue"
+            );
+        }
+
+        Department previousDepartment = issue.getDepartment();
+
+        boolean departmentChanged =
+                previousDepartment == null
+                        || !previousDepartment.getId()
+                        .equals(department.getId());
+
+        // Prevent unnecessary duplicate assignments
+        if (!departmentChanged && oldStatus != IssueStatus.OPEN) {
+            return issue;
+        }
+
+        // Assign department without removing the existing officer
+        if (departmentChanged) {
+            issue.setDepartment(department);
+        }
+
+        // Update status only when the issue is OPEN
         if (oldStatus == IssueStatus.OPEN) {
             issue.setStatus(IssueStatus.ASSIGNED);
         }
 
         Issue savedIssue = issueRepository.save(issue);
 
-        if (departmentChanged
-                || oldStatus != savedIssue.getStatus()) {
+        // Generate accurate history remarks
+        String remarks;
 
-            StatusHistory history = new StatusHistory();
+        if (!departmentChanged) {
 
-            history.setIssue(savedIssue);
-            history.setOldStatus(oldStatus);
-            history.setNewStatus(savedIssue.getStatus());
-            history.setChangedBy(admin);
+            remarks = "Assignment status corrected for department: "
+                    + department.getName();
 
-            history.setRemarks(
-                    "Department assigned/reassigned: "
-                            + department.getName()
-                            + (departmentChanged
-                            ? ". Previous officer assignment cleared."
-                            : "")
-            );
+        } else if (previousDepartment == null) {
 
-            statusHistoryRepository.save(history);
+            remarks = "Department assigned: "
+                    + department.getName();
+
+        } else {
+
+            remarks = "Department reassigned from "
+                    + previousDepartment.getName()
+                    + " to "
+                    + department.getName();
         }
+
+        StatusHistory history = new StatusHistory();
+
+        history.setIssue(savedIssue);
+        history.setOldStatus(oldStatus);
+        history.setNewStatus(savedIssue.getStatus());
+        history.setChangedBy(admin);
+        history.setRemarks(remarks);
+
+        statusHistoryRepository.save(history);
 
         return savedIssue;
     }
+
 
 
     @Transactional
