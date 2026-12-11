@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.aditya.civic_issue_reporter.dto.UserResponse;
 import com.aditya.civic_issue_reporter.entity.IssueStatus;
 import com.aditya.civic_issue_reporter.repository.IssueRepository;
+import com.aditya.civic_issue_reporter.dto.CategoryRequest;
 
 import java.util.List;
 
@@ -32,34 +33,77 @@ public class CategoryService {
         this.issueRepository = issueRepository;
     }
 
+    @Transactional(readOnly = true)
     public List<Category> getAllCategories() {
         return categoryRepository.findAll();
     }
 
+    @Transactional(readOnly = true)
     public Category getCategoryById(Long id) {
         return categoryRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Category not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Category not found with id: " + id
+                ));
     }
 
-    public Category createCategory(Category category) {
-        if (categoryRepository.existsByName(category.getName())) {
-            throw new BadRequestException("Category already exists");
+    @Transactional
+    public Category createCategory(CategoryRequest request) {
+
+        String name = request.getName().trim();
+
+        if (categoryRepository.existsByNameIgnoreCase(name)) {
+            throw new BadRequestException(
+                    "Category already exists"
+            );
         }
+
+        Category category = new Category();
+
+        category.setName(name);
+        category.setDescription(request.getDescription());
 
         return categoryRepository.save(category);
     }
 
-    public Category updateCategory(Long id, Category updatedCategory) {
-        Category existingCategory = getCategoryById(id);
+    @Transactional
+    public Category updateCategory(
+            Long id,
+            CategoryRequest request
+    ) {
+        Category category = getCategoryById(id);
 
-        existingCategory.setName(updatedCategory.getName());
-        existingCategory.setDescription(updatedCategory.getDescription());
+        String name = request.getName().trim();
 
-        return categoryRepository.save(existingCategory);
+        if (categoryRepository
+                .existsByNameIgnoreCaseAndIdNot(name, id)) {
+            throw new BadRequestException(
+                    "Category name already exists"
+            );
+        }
+
+        category.setName(name);
+        category.setDescription(request.getDescription());
+
+        return categoryRepository.save(category);
     }
 
+    @Transactional
     public void deleteCategory(Long id) {
+
         Category category = getCategoryById(id);
+
+        if (issueRepository.existsByCategoryId(id)) {
+            throw new BadRequestException(
+                    "Cannot delete category associated with existing issues"
+            );
+        }
+
+        if (!category.getOfficers().isEmpty()) {
+            throw new BadRequestException(
+                    "Cannot delete category with mapped officers"
+            );
+        }
+
         categoryRepository.delete(category);
     }
 

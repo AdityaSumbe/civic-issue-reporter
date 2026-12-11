@@ -87,4 +87,7 @@ public interface IssueRepository extends JpaRepository<Issue, Long>, JpaSpecific
             List<IssueStatus> statuses
     );
 
+    boolean existsByCategoryId(Long categoryId);
+
+
 }
