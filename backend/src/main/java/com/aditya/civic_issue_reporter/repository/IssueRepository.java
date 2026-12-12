@@ -9,6 +9,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import com.aditya.civic_issue_reporter.dto.DepartmentIssueCountResponse;
 import org.springframework.data.jpa.repository.Query;
+import com.aditya.civic_issue_reporter.entity.IssuePriority;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -89,5 +91,69 @@ public interface IssueRepository extends JpaRepository<Issue, Long>, JpaSpecific
 
     boolean existsByCategoryId(Long categoryId);
 
+    // ================= DASHBOARD QUERIES =================
+
+// Admin dashboard
+
+    long countByStatusIn(List<IssueStatus> statuses);
+
+    long countByPriority(IssuePriority priority);
+
+    long countByDueAtBeforeAndStatusIn(
+            LocalDateTime dueAt,
+            List<IssueStatus> statuses
+    );
+
+    long countByEscalatedTrueAndStatusIn(
+            List<IssueStatus> statuses
+    );
+
+// Officer dashboard
+
+    long countByAssignedToId(Long officerId);
+
+    long countByAssignedToIdAndStatus(
+            Long officerId,
+            IssueStatus status
+    );
+
+    long countByAssignedToIdAndStatusIn(
+            Long officerId,
+            List<IssueStatus> statuses
+    );
+
+    long countByAssignedToIdAndDueAtBeforeAndStatusIn(
+            Long officerId,
+            LocalDateTime dueAt,
+            List<IssueStatus> statuses
+    );
+
+// Citizen dashboard
+
+    long countByReportedById(Long citizenId);
+
+    long countByReportedByIdAndStatus(
+            Long citizenId,
+            IssueStatus status
+    );
+
+    long countByReportedByIdAndStatusIn(
+            Long citizenId,
+            List<IssueStatus> statuses
+    );
+
+// Analytics
+
+    @Query(value = """
+    SELECT AVG(
+        EXTRACT(EPOCH FROM (resolved_at - created_at))
+        / 3600.0
+    )
+    FROM issues
+    WHERE resolved_at IS NOT NULL
+    AND resolved_at >= created_at
+    AND status IN ('RESOLVED', 'VERIFIED')
+    """, nativeQuery = true)
+    Double calculateAverageResolutionHours();
 
 }
