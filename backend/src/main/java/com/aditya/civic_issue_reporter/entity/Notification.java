@@ -4,7 +4,19 @@ import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "notifications")
+@Table(
+        name = "notifications",
+        indexes = {
+                @Index(
+                        name = "idx_notifications_user_created",
+                        columnList = "user_id, created_at DESC, id DESC"
+                ),
+                @Index(
+                        name = "idx_notifications_user_read_created",
+                        columnList = "user_id, read, created_at DESC, id DESC"
+                )
+        }
+)
 public class Notification {
 
     @Id
@@ -15,16 +27,23 @@ public class Notification {
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
-    @Column(nullable = false)
+    @Column(nullable = false, length = 255)
     private String message;
 
     @Column(nullable = false)
     private boolean read = false;
 
-    @Column(nullable = false)
+    @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
     public Notification() {
+    }
+
+    @PrePersist
+    public void prePersist() {
+        if (createdAt == null) {
+            createdAt = LocalDateTime.now();
+        }
     }
 
     public Long getId() {

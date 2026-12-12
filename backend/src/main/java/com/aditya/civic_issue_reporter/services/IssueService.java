@@ -290,6 +290,7 @@ public class IssueService {
                                 "User not found with id: " + changedByUserId
                         ));
 
+        // Validate administrator role
         if (admin.getRole() != UserRole.ADMIN) {
             throw new UnauthorizedException(
                     "Only an admin can assign departments"
@@ -302,6 +303,7 @@ public class IssueService {
                                 "Department not found with id: " + departmentId
                         ));
 
+        // Validate department status
         if (!department.isActive()) {
             throw new BadRequestException("Department is inactive");
         }
@@ -363,6 +365,7 @@ public class IssueService {
                     + department.getName();
         }
 
+        // Create status history
         StatusHistory history = new StatusHistory();
 
         history.setIssue(savedIssue);
@@ -373,10 +376,37 @@ public class IssueService {
 
         statusHistoryRepository.save(history);
 
+        // Notify citizen about department assignment
+        String message;
+
+        if (!departmentChanged) {
+
+            message = "Your issue "
+                    + savedIssue.getIssueNumber()
+                    + " is now marked as assigned.";
+
+        } else if (previousDepartment == null) {
+
+            message = "Your issue "
+                    + savedIssue.getIssueNumber()
+                    + " has been assigned to "
+                    + department.getName() + ".";
+
+        } else {
+
+            message = "Your issue "
+                    + savedIssue.getIssueNumber()
+                    + " has been reassigned to "
+                    + department.getName() + ".";
+        }
+
+        notificationService.createNotification(
+                savedIssue.getReportedBy(),
+                message
+        );
+
         return savedIssue;
     }
-
-
 
     @Transactional
     public Issue assignOfficer(
@@ -512,6 +542,7 @@ public class IssueService {
         return savedIssue;
     }
 
+    @Transactional
     public Issue updateIssueStatus(
             Long issueId,
             IssueStatus newStatus,
@@ -531,7 +562,14 @@ public class IssueService {
                                 "User not found with id: " + userId
                         ));
 
-        IssueStatus oldStatus = issue.getStatus();
+        // Allow only administrators and officers
+        if (user.getRole() != UserRole.ADMIN
+                && user.getRole() != UserRole.OFFICER) {
+
+            throw new UnauthorizedException(
+                    "Only administrators and officers can update issue status"
+            );
+        }
 
         // Verify that the officer is assigned to this issue
         if (user.getRole() == UserRole.OFFICER) {
@@ -545,8 +583,27 @@ public class IssueService {
             }
         }
 
+        IssueStatus oldStatus = issue.getStatus();
+
+        // Validate requested status
+        if (newStatus == null) {
+            throw new BadRequestException(
+                    "Issue status is required"
+            );
+        }
+
+        // Citizen verification and reopening use dedicated methods
+        if (newStatus == IssueStatus.VERIFIED
+                || newStatus == IssueStatus.REOPENED) {
+
+            throw new BadRequestException(
+                    "Use the dedicated verification or reopening endpoint"
+            );
+        }
+
         // Validate status transition
         if (!isValidStatusTransition(oldStatus, newStatus)) {
+
             throw new BadRequestException(
                     "Invalid status transition: "
                             + oldStatus + " -> " + newStatus
@@ -556,7 +613,7 @@ public class IssueService {
         issue.setStatus(newStatus);
 
         if (newStatus == IssueStatus.RESOLVED) {
-            issue.setResolvedAt(java.time.LocalDateTime.now());
+            issue.setResolvedAt(LocalDateTime.now());
         }
 
         Issue savedIssue = issueRepository.save(issue);
@@ -564,7 +621,7 @@ public class IssueService {
         // Create status history record
         StatusHistory history = new StatusHistory();
 
-        history.setIssue(issue);
+        history.setIssue(savedIssue);
         history.setOldStatus(oldStatus);
         history.setNewStatus(newStatus);
         history.setChangedBy(user);
@@ -572,31 +629,66 @@ public class IssueService {
 
         statusHistoryRepository.save(history);
 
+        // Generate citizen notification
+        String message = switch (newStatus) {
+
+            case RESOLVED ->
+                    "Your issue " + savedIssue.getIssueNumber()
+                            + " has been resolved. Please verify the resolution.";
+
+            case REJECTED ->
+                    "Your issue " + savedIssue.getIssueNumber()
+                            + " has been rejected. Please check the issue details.";
+
+            case IN_PROGRESS ->
+                    "Work has started on your issue "
+                            + savedIssue.getIssueNumber() + ".";
+
+            default ->
+                    "The status of your issue "
+                            + savedIssue.getIssueNumber()
+                            + " has changed from "
+                            + oldStatus + " to " + newStatus + ".";
+        };
+
+        notificationService.createNotification(
+                savedIssue.getReportedBy(),
+                message
+        );
+
         return savedIssue;
     }
 
+    @Transactional
     public Issue verifyIssue(Long issueId, Long citizenId) {
 
         Issue issue = issueRepository.findById(issueId)
                 .orElseThrow(() ->
-                        new ResourceNotFoundException("Issue not found with id: " + issueId));
+                        new ResourceNotFoundException(
+                                "Issue not found with id: " + issueId
+                        ));
 
         User citizen = userRepository.findById(citizenId)
                 .orElseThrow(() ->
-                        new ResourceNotFoundException("User not found with id: " + citizenId));
+                        new ResourceNotFoundException(
+                                "User not found with id: " + citizenId
+                        ));
 
+        // Validate citizen role
         if (citizen.getRole() != UserRole.CITIZEN) {
             throw new UnauthorizedException(
                     "Only citizens can verify issues"
             );
         }
 
+        // Validate issue ownership
         if (!issue.getReportedBy().getId().equals(citizenId)) {
             throw new UnauthorizedException(
                     "You can only verify your own reported issues"
             );
         }
 
+        // Only resolved issues can be verified
         if (issue.getStatus() != IssueStatus.RESOLVED) {
             throw new BadRequestException(
                     "Only resolved issues can be verified"
@@ -607,7 +699,9 @@ public class IssueService {
 
         Issue savedIssue = issueRepository.save(issue);
 
+        // Create status history
         StatusHistory history = new StatusHistory();
+
         history.setIssue(savedIssue);
         history.setOldStatus(IssueStatus.RESOLVED);
         history.setNewStatus(IssueStatus.VERIFIED);
@@ -616,31 +710,54 @@ public class IssueService {
 
         statusHistoryRepository.save(history);
 
+        // Notify assigned officer or administrators
+        notifyAssignedOfficerOrAdmin(
+                savedIssue,
+                "The resolution of issue "
+                        + savedIssue.getIssueNumber()
+                        + " has been verified by the citizen."
+        );
+
         return savedIssue;
     }
 
-    public Issue reopenIssue(Long issueId, Long citizenId, String remarks) {
+    @Transactional
+    public Issue reopenIssue(
+            Long issueId,
+            Long citizenId,
+            String remarks
+    ) {
 
         Issue issue = issueRepository.findById(issueId)
                 .orElseThrow(() ->
-                        new ResourceNotFoundException("Issue not found with id: " + issueId));
+                        new ResourceNotFoundException(
+                                "Issue not found with id: " + issueId
+                        ));
 
         User citizen = userRepository.findById(citizenId)
                 .orElseThrow(() ->
-                        new ResourceNotFoundException("User not found with id: " + citizenId));
+                        new ResourceNotFoundException(
+                                "User not found with id: " + citizenId
+                        ));
 
+        // Validate citizen role
         if (citizen.getRole() != UserRole.CITIZEN) {
-            throw new UnauthorizedException("Only citizens can reopen issues");
+            throw new UnauthorizedException(
+                    "Only citizens can reopen issues"
+            );
         }
 
+        // Validate issue ownership
         if (!issue.getReportedBy().getId().equals(citizenId)) {
             throw new UnauthorizedException(
                     "You can only reopen your own reported issues"
             );
         }
 
+        // Validate current issue status
         if (issue.getStatus() != IssueStatus.RESOLVED
                 && issue.getStatus() != IssueStatus.VERIFIED) {
+
             throw new BadRequestException(
                     "Only resolved or verified issues can be reopened"
             );
@@ -648,12 +765,15 @@ public class IssueService {
 
         IssueStatus oldStatus = issue.getStatus();
 
+        // Reopen issue
         issue.setStatus(IssueStatus.REOPENED);
         issue.setResolvedAt(null);
 
         Issue savedIssue = issueRepository.save(issue);
 
+        // Create status history
         StatusHistory history = new StatusHistory();
+
         history.setIssue(savedIssue);
         history.setOldStatus(oldStatus);
         history.setNewStatus(IssueStatus.REOPENED);
@@ -661,6 +781,14 @@ public class IssueService {
         history.setRemarks(remarks);
 
         statusHistoryRepository.save(history);
+
+        // Notify assigned officer or administrators
+        notifyAssignedOfficerOrAdmin(
+                savedIssue,
+                "Issue " + savedIssue.getIssueNumber()
+                        + " has been reopened by the citizen."
+                        + " Further action is required."
+        );
 
         return savedIssue;
     }
