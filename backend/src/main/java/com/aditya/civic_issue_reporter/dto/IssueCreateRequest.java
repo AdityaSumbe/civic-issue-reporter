@@ -1,7 +1,6 @@
 package com.aditya.civic_issue_reporter.dto;
 
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 public class IssueCreateRequest {
@@ -14,7 +13,6 @@ public class IssueCreateRequest {
     @Size(max = 2000, message = "Description must not exceed 2000 characters")
     private String description;
 
-    @NotNull(message = "Category is required")
     private Long categoryId;
 
     private Double latitude;

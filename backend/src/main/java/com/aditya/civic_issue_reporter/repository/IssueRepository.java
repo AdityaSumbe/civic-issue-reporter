@@ -156,4 +156,16 @@ public interface IssueRepository extends JpaRepository<Issue, Long>, JpaSpecific
     """, nativeQuery = true)
     Double calculateAverageResolutionHours();
 
+    boolean existsByImageUrlAndReportedById(
+            String imageUrl,
+            Long userId
+    );
+
+    boolean existsByImageUrlAndAssignedToId(
+            String imageUrl,
+            Long officerId
+    );
+
+    boolean existsByImageUrl(String imageUrl);
+
 }

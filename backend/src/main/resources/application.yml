@@ -13,6 +13,12 @@ spring:
         hibernate:
           format_sql: true
 
+  servlet:
+    multipart:
+      enabled: true
+      max-file-size: 5MB
+      max-request-size: 6MB
+
 server:
   port: 8081
 
@@ -33,7 +39,11 @@ app:
   officer:
     email: ${OFFICER_EMAIL:}
     password: ${OFFICER_PASSWORD:}
+  storage:
+    upload-dir: ${UPLOAD_DIR:${user.home}/civic-issue-uploads}
 
 ollama:
-  base-url: http://127.0.0.1:11434
-  model: qwen2.5:3b
+  base-url: ${OLLAMA_BASE_URL:http://127.0.0.1:11434}
+  model: ${OLLAMA_MODEL:qwen2.5:3b}
+  connect-timeout-ms: 3000
+  read-timeout-ms: 60000

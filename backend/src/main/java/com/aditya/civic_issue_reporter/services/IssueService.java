@@ -49,6 +49,7 @@ public class IssueService {
     private final StatusHistoryRepository statusHistoryRepository;
     private final NotificationService notificationService;
     private final OllamaAiService ollamaAiService;
+    private final ImageStorageService imageStorageService;
 
     public IssueService(
             IssueRepository issueRepository,
@@ -57,7 +58,8 @@ public class IssueService {
             DepartmentRepository departmentRepository,
             StatusHistoryRepository statusHistoryRepository,
             NotificationService notificationService,
-            OllamaAiService ollamaAiService) {
+            OllamaAiService ollamaAiService,
+            ImageStorageService imageStorageService) {
 
         this.issueRepository = issueRepository;
         this.categoryRepository = categoryRepository;
@@ -66,6 +68,8 @@ public class IssueService {
         this.statusHistoryRepository = statusHistoryRepository;
         this.notificationService = notificationService;
         this.ollamaAiService = ollamaAiService;
+        this.imageStorageService = imageStorageService;
+
     }
 
 
@@ -77,6 +81,18 @@ public class IssueService {
                         new ResourceNotFoundException(
                                 "User not found with id: " + userId
                         ));
+
+        if (citizen.getRole() != UserRole.CITIZEN) {
+            throw new BadRequestException(
+                    "Only citizens can report issues"
+            );
+        }
+
+        String validatedImageUrl =
+                imageStorageService.validateOwnedImage(
+                        request.getImageUrl(),
+                        userId
+                );
 
         // 1. Call AI once to determine category, priority, and explanation.
         AiIssueSuggestionResponse suggestion =
@@ -126,7 +142,7 @@ public class IssueService {
         issue.setLatitude(request.getLatitude());
         issue.setLongitude(request.getLongitude());
         issue.setAddress(request.getAddress());
-        issue.setImageUrl(request.getImageUrl());
+        issue.setImageUrl(validatedImageUrl);
 
         // 7. Save the issue.
         User assignedOfficer = selectOfficerForCategory(category);
