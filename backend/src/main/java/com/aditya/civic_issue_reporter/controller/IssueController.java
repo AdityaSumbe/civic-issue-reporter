@@ -25,13 +25,18 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import com.aditya.civic_issue_reporter.entity.IssuePriority;
-import com.aditya.civic_issue_reporter.entity.IssueStatus;
 import org.springframework.web.bind.annotation.RequestParam;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/issues")
+@Tag(
+        name = "Issue Management",
+        description = "Civic issue reporting, assignment, status updates, verification, reopening, searching and tracking"
+)
 public class IssueController {
 
     private final IssueService issueService;
@@ -50,6 +55,10 @@ public class IssueController {
 
     @PostMapping
     @PreAuthorize("hasRole('CITIZEN')")
+    @Operation(
+            summary = "Report a civic issue",
+            description = "CITIZEN only. Supports AI classification and automatic officer assignment."
+    )
     public ResponseEntity<IssueResponse> createIssue(
             @Valid @RequestBody IssueCreateRequest request,
             Authentication authentication
@@ -68,6 +77,10 @@ public class IssueController {
     }
 
     @GetMapping("/my")
+    @Operation(
+            summary = "Retrieve own reported issues",
+            description = "Returns paginated issues reported by the authenticated user."
+    )
     public ResponseEntity<Page<IssueResponse>> getMyIssues(
             Authentication authentication,
             @PageableDefault(size = 10, sort = "createdAt") Pageable pageable
@@ -83,6 +96,10 @@ public class IssueController {
 
     @PatchMapping("/{id}/department")
     @PreAuthorize("hasRole('ADMIN')")
+    @Operation(
+            summary = "Assign department to issue",
+            description = "ADMIN only."
+    )
     public ResponseEntity<IssueResponse> assignDepartment(
             @PathVariable Long id,
             @Valid
@@ -106,6 +123,10 @@ public class IssueController {
 
     @PatchMapping("/{id}/assign")
     @PreAuthorize("hasRole('ADMIN')")
+    @Operation(
+            summary = "Assign officer to issue",
+            description = "ADMIN only. Officer must be mapped to the issue category."
+    )
     public ResponseEntity<IssueResponse> assignOfficer(
             @PathVariable Long id,
             @Valid @RequestBody OfficerAssignmentRequest request,
@@ -129,6 +150,10 @@ public class IssueController {
 
     @PatchMapping("/{id}/status")
     @PreAuthorize("hasAnyRole('OFFICER', 'ADMIN')")
+    @Operation(
+            summary = "Update issue status",
+            description = "Assigned OFFICER or ADMIN."
+    )
     public ResponseEntity<IssueResponse> updateIssueStatus(
             @PathVariable Long id,
             @Valid
@@ -165,6 +190,10 @@ public class IssueController {
 
     @PatchMapping("/{id}/verify")
     @PreAuthorize("hasRole('CITIZEN')")
+    @Operation(
+            summary = "Verify issue resolution",
+            description = "CITIZEN issue owner only."
+    )
     public ResponseEntity<IssueResponse> verifyIssue(
             @PathVariable Long id,
             Authentication authentication
@@ -185,6 +214,10 @@ public class IssueController {
 
     @PatchMapping("/{id}/reopen")
     @PreAuthorize("hasRole('CITIZEN')")
+    @Operation(
+            summary = "Reopen a civic issue",
+            description = "CITIZEN issue owner only. Reopens a resolved or verified issue."
+    )
     public ResponseEntity<IssueResponse> reopenIssue(
             @PathVariable Long id,
             @RequestBody IssueStatusUpdateRequest request,
@@ -206,6 +239,10 @@ public class IssueController {
     }
 
     @GetMapping("/{id}")
+    @Operation(
+            summary = "Retrieve issue details",
+            description = "Issue owner, assigned officer or administrator."
+    )
     public ResponseEntity<IssueResponse> getIssueById(
             @PathVariable Long id,
             Authentication authentication
@@ -226,6 +263,10 @@ public class IssueController {
 
     @GetMapping("/{id}/history")
     @PreAuthorize("hasAnyRole('CITIZEN', 'OFFICER', 'ADMIN')")
+    @Operation(
+            summary = "Retrieve issue status history",
+            description = "Issue owner, assigned officer or administrator."
+    )
     public ResponseEntity<List<StatusHistoryResponse>> getIssueHistory(
             @PathVariable Long id,
             Authentication authentication) {
@@ -250,6 +291,10 @@ public class IssueController {
 
     @GetMapping
     @PreAuthorize("hasAnyRole('OFFICER', 'ADMIN')")
+    @Operation(
+            summary = "Retrieve and filter civic issues",
+            description = "ADMIN: all issues. OFFICER: assigned issues only."
+    )
     public ResponseEntity<Page<IssueResponse>> getAllIssues(
             @RequestParam(required = false) String search,
             @RequestParam(required = false) IssueStatus status,
@@ -277,6 +322,10 @@ public class IssueController {
 
     @GetMapping("/search")
     @PreAuthorize("hasAnyRole('OFFICER', 'ADMIN')")
+    @Operation(
+            summary = "Search civic issues",
+            description = "Search issues subject to role-based access restrictions."
+    )
     public ResponseEntity<Page<IssueResponse>> searchIssues(
             @RequestParam String search,
             @PageableDefault(size = 10, sort = "createdAt")
@@ -302,6 +351,10 @@ public class IssueController {
 
     @GetMapping("/overdue")
     @PreAuthorize("hasAnyRole('OFFICER', 'ADMIN')")
+    @Operation(
+            summary = "Retrieve overdue issues",
+            description = "Active overdue issues subject to role-based access restrictions."
+    )
     public ResponseEntity<Page<IssueResponse>> getOverdueIssues(
             @PageableDefault(size = 10, sort = "dueAt")
             Pageable pageable,

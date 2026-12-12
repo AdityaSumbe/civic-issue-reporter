@@ -5,6 +5,7 @@ import com.aditya.civic_issue_reporter.repository.UserRepository;
 import com.aditya.civic_issue_reporter.services.NotificationService;
 import com.aditya.civic_issue_reporter.dto.NotificationResponse;
 import com.aditya.civic_issue_reporter.exception.ResourceNotFoundException;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -17,6 +18,10 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/notifications")
+@Tag(
+        name = "Notification Management",
+        description = "User notifications, unread notification count and notification read status management"
+)
 public class NotificationController {
 
     private final NotificationService notificationService;

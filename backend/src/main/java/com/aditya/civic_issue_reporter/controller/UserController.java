@@ -6,6 +6,7 @@ import com.aditya.civic_issue_reporter.entity.User;
 import com.aditya.civic_issue_reporter.repository.UserRepository;
 import com.aditya.civic_issue_reporter.services.UserService;
 import com.aditya.civic_issue_reporter.exception.ResourceNotFoundException;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -18,6 +19,10 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/users")
+@Tag(
+        name = "User Management",
+        description = "User management, officer creation and officer retrieval"
+)
 public class UserController {
 
     private final UserRepository userRepository;

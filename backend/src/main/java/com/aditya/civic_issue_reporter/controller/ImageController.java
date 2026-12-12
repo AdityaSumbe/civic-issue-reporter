@@ -2,11 +2,13 @@ package com.aditya.civic_issue_reporter.controller;
 
 import com.aditya.civic_issue_reporter.dto.ImageUploadResponse;
 import com.aditya.civic_issue_reporter.entity.User;
-import com.aditya.civic_issue_reporter.entity.UserRole;
 import com.aditya.civic_issue_reporter.exception.ResourceNotFoundException;
 import com.aditya.civic_issue_reporter.repository.IssueRepository;
 import com.aditya.civic_issue_reporter.repository.UserRepository;
 import com.aditya.civic_issue_reporter.services.ImageStorageService;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import org.springframework.core.io.Resource;
 import org.springframework.http.MediaType;
@@ -18,6 +20,10 @@ import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 @RequestMapping("/api/images")
+@Tag(
+        name = "Image Management",
+        description = "Secure civic issue image uploading, storage and authorized image retrieval"
+)
 public class ImageController {
 
     private final ImageStorageService imageStorageService;
@@ -41,6 +47,14 @@ public class ImageController {
             consumes = MediaType.MULTIPART_FORM_DATA_VALUE
     )
     @PreAuthorize("hasRole('CITIZEN')")
+    @Operation(
+            summary = "Upload civic issue image",
+            description = """
+                    CITIZEN only.
+                    Supports JPEG and PNG images up to 5 MB.
+                    Returns a server-generated image URL.
+                    """
+    )
     public ResponseEntity<ImageUploadResponse> uploadImage(
             @RequestParam("file") MultipartFile file,
             Authentication authentication) {
@@ -60,6 +74,14 @@ public class ImageController {
 
     @GetMapping("/{filename}")
     @PreAuthorize("hasAnyRole('CITIZEN', 'OFFICER', 'ADMIN')")
+    @Operation(
+            summary = "Retrieve uploaded image",
+            description = """
+                    Returns an image to its owner or an authorized
+                    officer or administrator.
+                    Unauthorized access returns 404 Not Found.
+                    """
+    )
     public ResponseEntity<Resource> getImage(
             @PathVariable String filename,
             Authentication authentication) {

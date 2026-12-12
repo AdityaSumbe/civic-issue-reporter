@@ -9,11 +9,16 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/departments")
+@Tag(
+        name = "Department Management",
+        description = "Department creation, retrieval, updating, activation and deactivation"
+)
 public class DepartmentController {
 
     private final DepartmentService departmentService;

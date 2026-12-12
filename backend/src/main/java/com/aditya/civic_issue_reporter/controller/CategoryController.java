@@ -10,11 +10,16 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/categories")
+@Tag(
+        name = "Category Management",
+        description = "Issue category management and officer-category mapping"
+)
 public class CategoryController {
 
     private final CategoryService categoryService;

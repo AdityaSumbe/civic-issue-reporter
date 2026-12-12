@@ -8,6 +8,9 @@ import com.aditya.civic_issue_reporter.exception.ResourceNotFoundException;
 import com.aditya.civic_issue_reporter.repository.UserRepository;
 import com.aditya.civic_issue_reporter.services.DashboardService;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -15,6 +18,10 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/dashboard")
+@Tag(
+        name = "Dashboard and Analytics",
+        description = "Role-based dashboards, issue statistics, SLA monitoring and resolution analytics"
+)
 public class DashboardController {
 
     private final DashboardService dashboardService;
@@ -32,6 +39,10 @@ public class DashboardController {
 
     @GetMapping("/admin")
     @PreAuthorize("hasRole('ADMIN')")
+    @Operation(
+            summary = "Retrieve administrator dashboard",
+            description = "ADMIN only. Provides system-wide statistics and resolution analytics."
+    )
     public ResponseEntity<AdminDashboardResponse> getAdminDashboard(
             Authentication authentication
     ) {
@@ -46,6 +57,10 @@ public class DashboardController {
 
     @GetMapping("/officer")
     @PreAuthorize("hasRole('OFFICER')")
+    @Operation(
+            summary = "Retrieve officer dashboard",
+            description = "OFFICER only. Provides assigned issue statistics and SLA information."
+    )
     public ResponseEntity<OfficerDashboardResponse> getOfficerDashboard(
             Authentication authentication
     ) {
@@ -60,6 +75,10 @@ public class DashboardController {
 
     @GetMapping("/citizen")
     @PreAuthorize("hasRole('CITIZEN')")
+    @Operation(
+            summary = "Retrieve citizen dashboard",
+            description = "CITIZEN only. Provides personal issue statistics and notification count."
+    )
     public ResponseEntity<CitizenDashboardResponse> getCitizenDashboard(
             Authentication authentication
     ) {

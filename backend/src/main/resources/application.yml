@@ -47,3 +47,18 @@ ollama:
   model: ${OLLAMA_MODEL:qwen2.5:3b}
   connect-timeout-ms: 3000
   read-timeout-ms: 60000
+
+springdoc:
+  api-docs:
+    enabled: ${SWAGGER_ENABLED:true}
+    path: /v3/api-docs
+
+  swagger-ui:
+    enabled: ${SWAGGER_ENABLED:true}
+    path: /swagger-ui.html
+    operations-sorter: method
+    tags-sorter: alpha
+    persist-authorization: false
+
+  packages-to-scan: com.aditya.civic_issue_reporter.controller
+  paths-to-match: /api/**

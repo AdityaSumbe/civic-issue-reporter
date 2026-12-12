@@ -9,10 +9,13 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import com.aditya.civic_issue_reporter.dto.CategoryIssueCountResponse;
 import com.aditya.civic_issue_reporter.dto.DepartmentIssueCountResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 
-@RestController
-@RequestMapping("/api/analytics")
+@Tag(
+        name = "Analytics",
+        description = "Civic issue statistics and analytical reports"
+)
 public class AnalyticsController {
 
     private final AnalyticsService analyticsService;
