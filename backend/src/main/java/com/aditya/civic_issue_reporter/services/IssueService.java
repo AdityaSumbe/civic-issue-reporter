@@ -228,39 +228,50 @@ public class IssueService {
                 .map(this::toIssueResponse);
     }
 
+    @Transactional(readOnly = true)
     public Page<IssueResponse> getFilteredIssues(
             String search,
             IssueStatus status,
             IssuePriority priority,
             Long categoryId,
             Long departmentId,
-            Pageable pageable
-    ) {
-        Specification<Issue> specification = Specification
-                .where(IssueSpecification.hasSearch(search))
-                .and(IssueSpecification.hasStatus(status))
-                .and(IssueSpecification.hasPriority(priority))
-                .and(IssueSpecification.hasCategory(categoryId))
-                .and(IssueSpecification.hasDepartment(departmentId));
+            Pageable pageable,
+            Long userId) {
 
-        return issueRepository.findAll(specification, pageable)
+        Specification<Issue> specification =
+                getIssueAccessSpecification(userId)
+                        .and(IssueSpecification.hasSearch(search))
+                        .and(IssueSpecification.hasStatus(status))
+                        .and(IssueSpecification.hasPriority(priority))
+                        .and(IssueSpecification.hasCategory(categoryId))
+                        .and(IssueSpecification.hasDepartment(departmentId));
+
+        return issueRepository
+                .findAll(specification, pageable)
                 .map(this::toIssueResponse);
     }
 
+    @Transactional(readOnly = true)
     public Page<IssueResponse> searchIssues(
             String search,
-            Pageable pageable
-    ) {
-        String keyword = search.trim();
+            Pageable pageable,
+            Long userId) {
 
-        return issueRepository
-                .findByTitleContainingIgnoreCaseOrDescriptionContainingIgnoreCaseOrIssueNumberContainingIgnoreCase(
-                        keyword,
-                        keyword,
-                        keyword,
-                        pageable
-                )
-                .map(this::toIssueResponse);
+        if (search == null || search.isBlank()) {
+            throw new BadRequestException(
+                    "Search keyword is required"
+            );
+        }
+
+        return getFilteredIssues(
+                search.trim(),
+                null,
+                null,
+                null,
+                null,
+                pageable,
+                userId
+        );
     }
 
     public Page<IssueResponse> getIssuesByCitizen(
@@ -272,9 +283,35 @@ public class IssueService {
     }
 
     @Transactional(readOnly = true)
-    public Page<IssueResponse> getOverdueIssues(Pageable pageable) {
+    public Page<IssueResponse> getOverdueIssues(
+            Pageable pageable,
+            Long userId) {
 
-        return issueRepository.findOverdueIssues(pageable)
+        List<IssueStatus> activeStatuses = List.of(
+                IssueStatus.OPEN,
+                IssueStatus.ASSIGNED,
+                IssueStatus.IN_PROGRESS,
+                IssueStatus.REOPENED
+        );
+
+        LocalDateTime now = LocalDateTime.now();
+
+        Specification<Issue> overdueSpecification =
+                (root, query, criteriaBuilder) ->
+                        criteriaBuilder.and(
+                                criteriaBuilder.lessThan(
+                                        root.<LocalDateTime>get("dueAt"),
+                                        now
+                                ),
+                                root.get("status").in(activeStatuses)
+                        );
+
+        Specification<Issue> specification =
+                getIssueAccessSpecification(userId)
+                        .and(overdueSpecification);
+
+        return issueRepository
+                .findAll(specification, pageable)
                 .map(this::toIssueResponse);
     }
 
@@ -991,5 +1028,35 @@ public class IssueService {
                         )
                         .thenComparing(User::getId))
                 .orElse(null);
+    }
+
+    private Specification<Issue> getIssueAccessSpecification(
+            Long userId) {
+
+        User user = userRepository.findById(userId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "User not found"
+                        )
+                );
+
+        return switch (user.getRole()) {
+
+            case ADMIN ->
+                    (root, query, criteriaBuilder) ->
+                            criteriaBuilder.conjunction();
+
+            case OFFICER ->
+                    (root, query, criteriaBuilder) ->
+                            criteriaBuilder.equal(
+                                    root.get("assignedTo").get("id"),
+                                    userId
+                            );
+
+            default ->
+                    throw new UnauthorizedException(
+                            "You are not authorized to access this issue listing"
+                    );
+        };
     }
 }

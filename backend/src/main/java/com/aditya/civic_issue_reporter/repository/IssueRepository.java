@@ -33,8 +33,18 @@ public interface IssueRepository extends JpaRepository<Issue, Long>, JpaSpecific
 
     long countByStatus(IssueStatus status);
 
-    @Query("SELECT i FROM Issue i WHERE i.dueAt < CURRENT_TIMESTAMP")
+    @Query("""
+        SELECT i FROM Issue i
+        WHERE i.dueAt < CURRENT_TIMESTAMP
+        AND i.status IN (
+            com.aditya.civic_issue_reporter.entity.IssueStatus.OPEN,
+            com.aditya.civic_issue_reporter.entity.IssueStatus.ASSIGNED,
+            com.aditya.civic_issue_reporter.entity.IssueStatus.IN_PROGRESS,
+            com.aditya.civic_issue_reporter.entity.IssueStatus.REOPENED
+        )
+        """)
     Page<Issue> findOverdueIssues(Pageable pageable);
+
     @Query("""
     SELECT i FROM Issue i
     WHERE i.dueAt < CURRENT_TIMESTAMP

@@ -91,7 +91,7 @@ public class IssueController {
     ) {
         User admin = userRepository.findByEmail(authentication.getName())
                 .orElseThrow(() ->
-                        new RuntimeException("Authenticated user not found"));
+                        new ResourceNotFoundException("Authenticated user not found"));
 
         Issue issue = issueService.assignDepartment(
                 id,
@@ -114,7 +114,7 @@ public class IssueController {
 
         User admin = userRepository.findByEmail(authentication.getName())
                 .orElseThrow(() ->
-                        new RuntimeException("Authenticated user not found"));
+                        new ResourceNotFoundException("Authenticated user not found"));
 
         Issue issue = issueService.assignOfficer(
                 id,
@@ -171,7 +171,7 @@ public class IssueController {
     ) {
         User citizen = userRepository.findByEmail(authentication.getName())
                 .orElseThrow(() ->
-                        new RuntimeException("Authenticated user not found"));
+                        new ResourceNotFoundException("Authenticated user not found"));
 
         Issue issue = issueService.verifyIssue(
                 id,
@@ -192,7 +192,7 @@ public class IssueController {
     ) {
         User citizen = userRepository.findByEmail(authentication.getName())
                 .orElseThrow(() ->
-                        new RuntimeException("Authenticated user not found"));
+                        new ResourceNotFoundException("Authenticated user not found"));
 
         Issue issue = issueService.reopenIssue(
                 id,
@@ -225,9 +225,20 @@ public class IssueController {
     }
 
     @GetMapping("/{id}/history")
+    @PreAuthorize("hasAnyRole('CITIZEN', 'OFFICER', 'ADMIN')")
     public ResponseEntity<List<StatusHistoryResponse>> getIssueHistory(
-            @PathVariable Long id
-    ) {
+            @PathVariable Long id,
+            Authentication authentication) {
+
+        User user = getAuthenticatedUser(authentication);
+
+        // Validate issue ownership and access permission
+
+        issueService.getIssueByIdForUser(
+                id,
+                user.getId()
+        );
+
         List<StatusHistoryResponse> history =
                 statusHistoryService.getIssueHistory(id)
                         .stream()
@@ -245,8 +256,12 @@ public class IssueController {
             @RequestParam(required = false) IssuePriority priority,
             @RequestParam(required = false) Long categoryId,
             @RequestParam(required = false) Long departmentId,
-            @PageableDefault(size = 10, sort = "createdAt") Pageable pageable
-    ) {
+            @PageableDefault(size = 10, sort = "createdAt")
+            Pageable pageable,
+            Authentication authentication) {
+
+        User user = getAuthenticatedUser(authentication);
+
         return ResponseEntity.ok(
                 issueService.getFilteredIssues(
                         search,
@@ -254,7 +269,8 @@ public class IssueController {
                         priority,
                         categoryId,
                         departmentId,
-                        pageable
+                        pageable,
+                        user.getId()
                 )
         );
     }
@@ -263,24 +279,41 @@ public class IssueController {
     @PreAuthorize("hasAnyRole('OFFICER', 'ADMIN')")
     public ResponseEntity<Page<IssueResponse>> searchIssues(
             @RequestParam String search,
-            @PageableDefault(size = 10, sort = "createdAt") Pageable pageable
-    ) {
+            @PageableDefault(size = 10, sort = "createdAt")
+            Pageable pageable,
+            Authentication authentication) {
+
         if (search.isBlank()) {
-            throw new BadRequestException("Search keyword is required");
+            throw new BadRequestException(
+                    "Search keyword is required"
+            );
         }
 
+        User user = getAuthenticatedUser(authentication);
+
         return ResponseEntity.ok(
-                issueService.searchIssues(search, pageable)
+                issueService.searchIssues(
+                        search,
+                        pageable,
+                        user.getId()
+                )
         );
     }
 
     @GetMapping("/overdue")
     @PreAuthorize("hasAnyRole('OFFICER', 'ADMIN')")
     public ResponseEntity<Page<IssueResponse>> getOverdueIssues(
-            @PageableDefault(size = 10, sort = "dueAt") Pageable pageable
-    ) {
+            @PageableDefault(size = 10, sort = "dueAt")
+            Pageable pageable,
+            Authentication authentication) {
+
+        User user = getAuthenticatedUser(authentication);
+
         return ResponseEntity.ok(
-                issueService.getOverdueIssues(pageable)
+                issueService.getOverdueIssues(
+                        pageable,
+                        user.getId()
+                )
         );
     }
 
@@ -302,4 +335,16 @@ public class IssueController {
 
         return response;
     }
+    private User getAuthenticatedUser(
+            Authentication authentication) {
+
+        return userRepository
+                .findByEmail(authentication.getName())
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Authenticated user not found"
+                        )
+                );
+    }
+
 }
