@@ -10,8 +10,18 @@ import Register from './pages/auth/Register'
 import ProtectedRoute from './routes/ProtectedRoute'
 import PublicRoute from './routes/PublicRoute'
 
-import DashboardPlaceholder
-  from './components/common/DashboardPlaceholder'
+import DashboardLayout from './layouts/DashboardLayout'
+
+import CitizenDashboard
+  from './pages/citizen/CitizenDashboard'
+
+import OfficerDashboard
+  from './pages/officer/OfficerDashboard'
+
+import AdminDashboard
+  from './pages/admin/AdminDashboard'
+
+import ComingSoon from './components/common/ComingSoon'
 
 import Unauthorized from './pages/error/Unauthorized'
 import NotFound from './pages/error/NotFound'
@@ -27,7 +37,7 @@ function App() {
         element={<Navigate to="/login" replace />}
       />
 
-      {/* Public authentication routes */}
+      {/* Public routes */}
 
       <Route element={<PublicRoute />}>
 
@@ -44,14 +54,34 @@ function App() {
           <ProtectedRoute allowedRoles={[ROLES.CITIZEN]} />
         }
       >
+        <Route path="/citizen" element={<DashboardLayout />}>
 
-        <Route
-          path="/citizen/dashboard"
-          element={
-            <DashboardPlaceholder title="Citizen Dashboard" />
-          }
-        />
+          <Route
+            index
+            element={<Navigate to="dashboard" replace />}
+          />
 
+          <Route
+            path="dashboard"
+            element={<CitizenDashboard />}
+          />
+
+          <Route
+            path="report"
+            element={<ComingSoon title="Report Issue" />}
+          />
+
+          <Route
+            path="issues"
+            element={<ComingSoon title="My Issues" />}
+          />
+
+          <Route
+            path="notifications"
+            element={<ComingSoon title="Notifications" />}
+          />
+
+        </Route>
       </Route>
 
       {/* Officer routes */}
@@ -61,14 +91,34 @@ function App() {
           <ProtectedRoute allowedRoles={[ROLES.OFFICER]} />
         }
       >
+        <Route path="/officer" element={<DashboardLayout />}>
 
-        <Route
-          path="/officer/dashboard"
-          element={
-            <DashboardPlaceholder title="Officer Dashboard" />
-          }
-        />
+          <Route
+            index
+            element={<Navigate to="dashboard" replace />}
+          />
 
+          <Route
+            path="dashboard"
+            element={<OfficerDashboard />}
+          />
+
+          <Route
+            path="issues"
+            element={<ComingSoon title="Assigned Issues" />}
+          />
+
+          <Route
+            path="overdue"
+            element={<ComingSoon title="Overdue Issues" />}
+          />
+
+          <Route
+            path="notifications"
+            element={<ComingSoon title="Notifications" />}
+          />
+
+        </Route>
       </Route>
 
       {/* Admin routes */}
@@ -78,17 +128,52 @@ function App() {
           <ProtectedRoute allowedRoles={[ROLES.ADMIN]} />
         }
       >
+        <Route path="/admin" element={<DashboardLayout />}>
 
-        <Route
-          path="/admin/dashboard"
-          element={
-            <DashboardPlaceholder title="Admin Dashboard" />
-          }
-        />
+          <Route
+            index
+            element={<Navigate to="dashboard" replace />}
+          />
 
+          <Route
+            path="dashboard"
+            element={<AdminDashboard />}
+          />
+
+          <Route
+            path="issues"
+            element={<ComingSoon title="All Issues" />}
+          />
+
+          <Route
+            path="officers"
+            element={<ComingSoon title="Officers" />}
+          />
+
+          <Route
+            path="departments"
+            element={<ComingSoon title="Departments" />}
+          />
+
+          <Route
+            path="categories"
+            element={<ComingSoon title="Categories" />}
+          />
+
+          <Route
+            path="analytics"
+            element={<ComingSoon title="Analytics" />}
+          />
+
+          <Route
+            path="notifications"
+            element={<ComingSoon title="Notifications" />}
+          />
+
+        </Route>
       </Route>
 
-      {/* Error pages */}
+      {/* Error routes */}
 
       <Route
         path="/unauthorized"
