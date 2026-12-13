@@ -1,34 +1,103 @@
-import { MapPin, ShieldCheck } from 'lucide-react'
+import {
+  Routes,
+  Route,
+  Navigate,
+} from 'react-router-dom'
+
+import Login from './pages/auth/Login'
+import Register from './pages/auth/Register'
+
+import ProtectedRoute from './routes/ProtectedRoute'
+import PublicRoute from './routes/PublicRoute'
+
+import DashboardPlaceholder
+  from './components/common/DashboardPlaceholder'
+
+import Unauthorized from './pages/error/Unauthorized'
+import NotFound from './pages/error/NotFound'
+
+import { ROLES } from './utils/roles'
 
 function App() {
   return (
-    <div className="min-h-screen bg-slate-100 flex items-center justify-center p-6">
-      <div className="bg-white rounded-2xl shadow-lg p-10 max-w-lg w-full text-center">
+    <Routes>
 
-        <div className="flex justify-center mb-6">
-          <div className="bg-blue-100 p-5 rounded-full">
-            <MapPin size={48} className="text-blue-600" />
-          </div>
-        </div>
+      <Route
+        path="/"
+        element={<Navigate to="/login" replace />}
+      />
 
-        <h1 className="text-3xl font-bold text-slate-900">
-          Civic Issue Reporter
-        </h1>
+      {/* Public authentication routes */}
 
-        <p className="text-slate-500 mt-3">
-          Report civic issues. Track progress.
-          Build better communities.
-        </p>
+      <Route element={<PublicRoute />}>
 
-        <div className="mt-8 flex items-center justify-center gap-2 text-green-600">
-          <ShieldCheck size={22} />
-          <span className="font-medium">
-            Frontend setup successful
-          </span>
-        </div>
+        <Route path="/login" element={<Login />} />
 
-      </div>
-    </div>
+        <Route path="/register" element={<Register />} />
+
+      </Route>
+
+      {/* Citizen routes */}
+
+      <Route
+        element={
+          <ProtectedRoute allowedRoles={[ROLES.CITIZEN]} />
+        }
+      >
+
+        <Route
+          path="/citizen/dashboard"
+          element={
+            <DashboardPlaceholder title="Citizen Dashboard" />
+          }
+        />
+
+      </Route>
+
+      {/* Officer routes */}
+
+      <Route
+        element={
+          <ProtectedRoute allowedRoles={[ROLES.OFFICER]} />
+        }
+      >
+
+        <Route
+          path="/officer/dashboard"
+          element={
+            <DashboardPlaceholder title="Officer Dashboard" />
+          }
+        />
+
+      </Route>
+
+      {/* Admin routes */}
+
+      <Route
+        element={
+          <ProtectedRoute allowedRoles={[ROLES.ADMIN]} />
+        }
+      >
+
+        <Route
+          path="/admin/dashboard"
+          element={
+            <DashboardPlaceholder title="Admin Dashboard" />
+          }
+        />
+
+      </Route>
+
+      {/* Error pages */}
+
+      <Route
+        path="/unauthorized"
+        element={<Unauthorized />}
+      />
+
+      <Route path="*" element={<NotFound />} />
+
+    </Routes>
   )
 }
 
