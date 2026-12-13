@@ -30,6 +30,8 @@ import ReportIssue from './pages/citizen/ReportIssue'
 import MyIssues from './pages/citizen/MyIssues'
 import IssueDetails from './components/common/IssueDetails'
 
+import OfficerIssues from './pages/officer/OfficerIssues'
+
 import { ROLES } from './utils/roles'
 
 
@@ -115,12 +117,17 @@ function App() {
 
           <Route
             path="issues"
-            element={<ComingSoon title="Assigned Issues" />}
+            element={<OfficerIssues />}
+          />
+
+          <Route
+            path="issues/:id"
+            element={<IssueDetails />}
           />
 
           <Route
             path="overdue"
-            element={<ComingSoon title="Overdue Issues" />}
+            element={<OfficerIssues overdueOnly />}
           />
 
           <Route

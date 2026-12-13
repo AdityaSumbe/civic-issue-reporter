@@ -19,6 +19,7 @@ import StatusBadge from './StatusBadge'
 import PriorityBadge from './PriorityBadge'
 import ProtectedImage from './ProtectedImage'
 import StatusTimeline from './StatusTimeline'
+import IssueStatusForm from '../forms/IssueStatusForm'
 
 import LocationPicker from '../maps/LocationPicker'
 
@@ -186,6 +187,13 @@ export default function IssueDetails() {
     isOwner &&
     ['RESOLVED', 'VERIFIED'].includes(issue.status)
 
+  const canUpdateStatus =
+  user.role === 'ADMIN' ||
+  (
+    user.role === 'OFFICER' &&
+    user.userId === issue.assignedToId
+  )
+
   const hasLocation = hasValidLocation(
     issue.latitude,
     issue.longitude
@@ -349,7 +357,17 @@ export default function IssueDetails() {
 
         <div className="space-y-6 min-w-0">
 
-          {(canVerify || canReopen) && (
+        {canUpdateStatus && (
+            <IssueStatusForm
+            key={`${issue.id}-${issue.status}`}
+            issue={issue}
+            onUpdated={() =>
+                setRefreshKey((value) => value + 1)
+            }
+            />
+        )}
+
+        {(canVerify || canReopen) && (
             <section className="bg-white border border-slate-200
               rounded-xl p-5 space-y-4">
 
