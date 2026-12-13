@@ -26,7 +26,12 @@ import ComingSoon from './components/common/ComingSoon'
 import Unauthorized from './pages/error/Unauthorized'
 import NotFound from './pages/error/NotFound'
 
+import ReportIssue from './pages/citizen/ReportIssue'
+import MyIssues from './pages/citizen/MyIssues'
+import IssueDetails from './components/common/IssueDetails'
+
 import { ROLES } from './utils/roles'
+
 
 function App() {
   return (
@@ -68,12 +73,17 @@ function App() {
 
           <Route
             path="report"
-            element={<ComingSoon title="Report Issue" />}
+            element={<ReportIssue />}
           />
 
           <Route
             path="issues"
-            element={<ComingSoon title="My Issues" />}
+            element={<MyIssues />}
+          />
+
+          <Route
+            path="issues/:id"
+            element={<IssueDetails />}
           />
 
           <Route
