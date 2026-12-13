@@ -20,6 +20,7 @@ import PriorityBadge from './PriorityBadge'
 import ProtectedImage from './ProtectedImage'
 import StatusTimeline from './StatusTimeline'
 import IssueStatusForm from '../forms/IssueStatusForm'
+import IssueAssignmentForm from '../forms/IssueAssignmentForm'
 
 import LocationPicker from '../maps/LocationPicker'
 
@@ -357,7 +358,17 @@ export default function IssueDetails() {
 
         <div className="space-y-6 min-w-0">
 
-        {canUpdateStatus && (
+        {user.role === 'ADMIN' && (
+            <IssueAssignmentForm
+            key={`${issue.id}-${issue.departmentId}-${issue.assignedToId}-${issue.status}`}
+            issue={issue}
+            onUpdated={() =>
+                setRefreshKey((value) => value + 1)
+            }
+            />
+        )}
+
+  {canUpdateStatus && (
             <IssueStatusForm
             key={`${issue.id}-${issue.status}`}
             issue={issue}
