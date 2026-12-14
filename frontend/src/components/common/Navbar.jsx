@@ -4,9 +4,12 @@ import { Link, useLocation } from 'react-router-dom'
 import useAuth from '../../hooks/useAuth'
 import { navigation } from '../../utils/navigation'
 
+import useUnreadCount from '../../hooks/useUnreadCount'
+
 export default function Navbar({ onMenuClick }) {
   const { user } = useAuth()
   const location = useLocation()
+  const unreadCount = useUnreadCount()
 
   const currentPage = navigation[user.role]?.find(
     (item) => item.path === location.pathname
@@ -38,11 +41,24 @@ export default function Navbar({ onMenuClick }) {
 
           <Link
             to={`/${user.role.toLowerCase()}/notifications`}
-            aria-label="Notifications"
-            className="p-2 rounded-lg text-slate-600
-              hover:bg-slate-100"
+            aria-label={
+              unreadCount > 0
+                ? `Notifications, ${unreadCount} unread`
+                : 'Notifications'
+            }
+            className="relative p-2 rounded-lg
+              text-slate-600 hover:bg-slate-100"
           >
             <Bell size={22} />
+
+            {unreadCount > 0 && (
+              <span className="absolute -top-1 -right-1
+                min-w-5 h-5 px-1 rounded-full bg-red-500
+                text-white text-[10px] font-semibold
+                flex items-center justify-center">
+                {unreadCount > 99 ? '99+' : unreadCount}
+              </span>
+            )}
           </Link>
 
           <div className="h-8 w-px bg-slate-200" />

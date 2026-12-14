@@ -1,4 +1,4 @@
-import {
+﻿import {
   Routes,
   Route,
   Navigate,
@@ -21,8 +21,6 @@ import OfficerDashboard
 import AdminDashboard
   from './pages/admin/AdminDashboard'
 
-import ComingSoon from './components/common/ComingSoon'
-
 import Unauthorized from './pages/error/Unauthorized'
 import NotFound from './pages/error/NotFound'
 
@@ -31,6 +29,20 @@ import MyIssues from './pages/citizen/MyIssues'
 import IssueDetails from './components/common/IssueDetails'
 
 import OfficerIssues from './pages/officer/OfficerIssues'
+
+import AdminIssues from './pages/admin/AdminIssues'
+
+import OfficerManagement
+  from './pages/admin/OfficerManagement'
+
+import DepartmentManagement
+  from './pages/admin/DepartmentManagement'
+
+import CategoryManagement
+  from './pages/admin/CategoryManagement'
+
+import Notifications from './pages/common/Notifications'
+import Analytics from './pages/admin/Analytics'
 
 import { ROLES } from './utils/roles'
 
@@ -90,7 +102,7 @@ function App() {
 
           <Route
             path="notifications"
-            element={<ComingSoon title="Notifications" />}
+            element={<Notifications />}
           />
 
         </Route>
@@ -132,7 +144,7 @@ function App() {
 
           <Route
             path="notifications"
-            element={<ComingSoon title="Notifications" />}
+            element={<Notifications />}
           />
 
         </Route>
@@ -159,32 +171,42 @@ function App() {
 
           <Route
             path="issues"
-            element={<ComingSoon title="All Issues" />}
+            element={<AdminIssues />}
+          />
+
+          <Route
+            path="issues/:id"
+            element={<IssueDetails />}
+          />
+
+          <Route
+            path="overdue"
+            element={<AdminIssues overdueOnly />}
           />
 
           <Route
             path="officers"
-            element={<ComingSoon title="Officers" />}
+            element={<OfficerManagement />}
           />
 
           <Route
             path="departments"
-            element={<ComingSoon title="Departments" />}
+            element={<DepartmentManagement />}
           />
 
           <Route
             path="categories"
-            element={<ComingSoon title="Categories" />}
+            element={<CategoryManagement />}
           />
 
           <Route
             path="analytics"
-            element={<ComingSoon title="Analytics" />}
+            element={<Analytics />}
           />
 
           <Route
             path="notifications"
-            element={<ComingSoon title="Notifications" />}
+            element={<Notifications />}
           />
 
         </Route>
