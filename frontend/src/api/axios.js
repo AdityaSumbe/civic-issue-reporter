@@ -1,8 +1,15 @@
 import axios from 'axios'
-import { getToken, clearAuth } from '../utils/authStorage'
+
+import {
+  getToken,
+  clearAuth,
+} from '../utils/authStorage'
+
+const API_BASE_URL =
+  import.meta.env.VITE_API_BASE_URL || '/api'
 
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || '/api',
+  baseURL: API_BASE_URL,
 
   timeout: 90000,
 
@@ -11,17 +18,41 @@ const api = axios.create({
   },
 })
 
-// Attach JWT to protected API requests.
+function isAuthRequest(url) {
+  return (
+    url === '/auth/login' ||
+    url === '/auth/register'
+  )
+}
+
+// Attach JWT only to trusted API requests.
 api.interceptors.request.use(
   (config) => {
-    const isAuthRequest =
-      config.url === '/auth/login' ||
-      config.url === '/auth/register'
+    const url = config.url || ''
+
+    // All API modules must use relative endpoint paths.
+    if (
+      !url.startsWith('/') ||
+      url.startsWith('//') ||
+      url.includes('\\')
+    ) {
+      throw new Error('Invalid API endpoint')
+    }
+
+    // Prevent individual requests overriding the API base URL.
+    if (config.baseURL !== API_BASE_URL) {
+      throw new Error('Invalid API base URL')
+    }
 
     const token = getToken()
 
-    if (token && !isAuthRequest) {
-      config.headers.Authorization = `Bearer ${token}`
+    if (token && !isAuthRequest(url)) {
+      config.headers.set(
+        'Authorization',
+        `Bearer ${token}`
+      )
+    } else {
+      config.headers.delete('Authorization')
     }
 
     return config
@@ -35,14 +66,24 @@ api.interceptors.response.use(
   (response) => response,
 
   (error) => {
-    const isAuthRequest =
-      error.config?.url === '/auth/login' ||
-      error.config?.url === '/auth/register'
+    const requestUrl = error.config?.url
 
-    if (error.response?.status === 401 && !isAuthRequest) {
+    const requestAuthorization =
+      error.config?.headers?.get?.('Authorization')
+
+    const currentToken = getToken()
+
+    if (
+      error.response?.status === 401 &&
+      !isAuthRequest(requestUrl) &&
+      currentToken &&
+      requestAuthorization === `Bearer ${currentToken}`
+    ) {
       clearAuth()
 
-      window.dispatchEvent(new Event('auth:logout'))
+      window.dispatchEvent(
+        new Event('auth:logout')
+      )
     }
 
     return Promise.reject(error)

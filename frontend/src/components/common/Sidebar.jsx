@@ -27,11 +27,18 @@ export default function Sidebar({ open, onClose }) {
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-64
+        id="workspace-sidebar"
+        aria-label="Workspace sidebar"
+        className={`fixed inset-y-0 left-0 z-50
+          w-64 max-w-[85vw]
           bg-slate-900 text-white flex flex-col
           transition-transform duration-300
-          lg:translate-x-0
-          ${open ? 'translate-x-0' : '-translate-x-full'}`}
+          motion-reduce:transition-none
+          lg:visible lg:translate-x-0
+          ${open
+            ? 'visible translate-x-0'
+            : 'invisible -translate-x-full'
+          }`}
       >
         <div className="flex items-center gap-3 px-6 py-6
           border-b border-slate-800">
@@ -64,7 +71,10 @@ export default function Sidebar({ open, onClose }) {
           </p>
         </div>
 
-        <nav className="flex-1 overflow-y-auto px-3 space-y-1">
+        <nav
+          aria-label="Main navigation"
+          className="flex-1 min-h-0 overflow-y-auto px-3 space-y-1"
+        >
           {items.map(({ label, path, icon: Icon }) => (
             <NavLink
               key={path}
