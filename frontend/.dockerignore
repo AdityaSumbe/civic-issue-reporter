@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.git/
+.gitignore
+.idea/
+
+.env
+.env.*
+*.log
+
+Readme.md
+README.md

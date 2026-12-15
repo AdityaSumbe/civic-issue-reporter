@@ -38,3 +38,12 @@ application-secrets.properties
 # OS files
 .DS_Store
 Thumbs.db
+
+# Local deployment data
+/uploads/
+/backups/
+*.dump
+
+# Frontend build output
+/frontend/node_modules/
+/frontend/dist/

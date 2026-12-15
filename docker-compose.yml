@@ -1,16 +1,139 @@
+name: civic-fullstack
+
 services:
+
   postgres:
     image: postgres:16
-    container_name: civic-postgres
     restart: unless-stopped
+
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-civic_issue_db}
       POSTGRES_USER: ${POSTGRES_USER:-civic_user}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
-    ports:
-      - "5432:5432"
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Database password required}
+
     volumes:
       - postgres_data:/var/lib/postgresql/data
 
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB" ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+    networks:
+      - civic-network
+
+
+  ollama:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+
+    volumes:
+      - ollama_data:/root/.ollama
+
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+
+    networks:
+      - civic-network
+
+
+  ollama-init:
+    image: ollama/ollama:latest
+
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+
+    entrypoint: ["ollama", "pull"]
+
+    command:
+      - ${OLLAMA_MODEL:-qwen2.5:3b}
+
+    depends_on:
+      ollama:
+        condition: service_healthy
+
+    restart: "no"
+
+    networks:
+      - civic-network
+
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+
+    restart: unless-stopped
+
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+
+      DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-civic_issue_db}
+      DB_USERNAME: ${POSTGRES_USER:-civic_user}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Database password required}
+
+      JWT_SECRET: ${JWT_SECRET:?JWT secret required}
+
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@civic.local}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+
+      OFFICER_EMAIL: ${OFFICER_EMAIL:-}
+      OFFICER_PASSWORD: ${OFFICER_PASSWORD:-}
+
+      OLLAMA_BASE_URL: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
+
+      UPLOAD_DIR: /app/uploads
+
+      SWAGGER_ENABLED: ${SWAGGER_ENABLED:-false}
+      DDL_AUTO: ${DDL_AUTO:-update}
+
+    volumes:
+      - type: bind
+        source: ${UPLOAD_HOST_DIR:-./uploads}
+        target: /app/uploads
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+      ollama-init:
+        condition: service_completed_successfully
+
+    networks:
+      - civic-network
+
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+
+    restart: unless-stopped
+
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-8082}:80"
+
+    depends_on:
+      backend:
+        condition: service_started
+
+    networks:
+      - civic-network
+
+
+networks:
+  civic-network:
+    driver: bridge
+
+
 volumes:
   postgres_data:
+    external: true
+    name: ${POSTGRES_VOLUME_NAME:?Database volume required}
+
+  ollama_data:
